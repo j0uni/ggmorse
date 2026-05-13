@@ -171,6 +171,11 @@ struct GGMorse::Impl {
     Resampler resampler = {};
     GoertzelRunningFIR goertzelFilter = {};
 
+    // Kalman smoother state for pitch tracking
+    // Prevents spurious >50 Hz resets caused by single-frame noise bursts.
+    float kalmanPitchEst = 0.0f;   // smoothed pitch estimate; 0 = uninitialised
+    float kalmanP        = 100.0f; // error covariance
+
     TAlphabet alphabet = kMorseCode;
 };
 
@@ -691,6 +696,23 @@ void GGMorse::decode_float() {
 
     if (frequency_hz <= 0.0f) {
         frequency_hz = m_impl->stfft.pitch(m_impl->parametersDecode.frequencyRangeMin_hz, m_impl->parametersDecode.frequencyRangeMax_hz);
+    }
+
+    // 1-D Kalman smoother: prevents single noisy STFFT frames from triggering
+    // the >50 Hz pitch reset. Process noise Q=(5 Hz)^2, obs noise R=(31 Hz)^2.
+    {
+        constexpr float Q = 25.0f;    // process noise variance
+        constexpr float R = 961.0f;   // observation noise variance (~1 STFFT bin)
+        if (m_impl->kalmanPitchEst == 0.0f) {
+            m_impl->kalmanPitchEst = frequency_hz;
+            m_impl->kalmanP        = R;
+        } else {
+            m_impl->kalmanP += Q;
+            float K = m_impl->kalmanP / (m_impl->kalmanP + R);
+            m_impl->kalmanPitchEst += K * (frequency_hz - m_impl->kalmanPitchEst);
+            m_impl->kalmanP        *= (1.0f - K);
+        }
+        frequency_hz = m_impl->kalmanPitchEst;
     }
 
     int windowToAnalyze_samples = kMaxWindowToAnalyze_s*kBaseSampleRate;
