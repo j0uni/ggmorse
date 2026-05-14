@@ -695,7 +695,13 @@ void GGMorse::decode_float() {
     auto speed_wpm    = m_impl->parametersDecode.speed_wpm;
 
     if (frequency_hz <= 0.0f) {
-        frequency_hz = m_impl->stfft.pitch(m_impl->parametersDecode.frequencyRangeMin_hz, m_impl->parametersDecode.frequencyRangeMax_hz);
+        frequency_hz = m_impl->stfft.pitch(m_impl->parametersDecode.frequencyRangeMin_hz,
+                                           m_impl->parametersDecode.frequencyRangeMax_hz,
+                                           &m_impl->statistics.pitchPeakToMeanRatio,
+                                           &m_impl->statistics.pitchPeakToSecondRatio);
+    } else {
+        m_impl->statistics.pitchPeakToMeanRatio = 0.0f;
+        m_impl->statistics.pitchPeakToSecondRatio = 0.0f;
     }
 
     // 1-D Kalman smoother: prevents single noisy STFFT frames from triggering

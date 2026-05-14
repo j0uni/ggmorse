@@ -64,6 +64,8 @@ extern "C" {
         float timeGoertzel_ms;
         float timeFrameAnalysis_ms;
         float estimatedPitch_Hz;
+        float pitchPeakToMeanRatio;
+        float pitchPeakToSecondRatio;
         float estimatedSpeed_wpm;
         float signalThreshold;
         float costFunction;

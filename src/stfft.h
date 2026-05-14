@@ -67,12 +67,15 @@ struct STFFT {
         }
     }
 
-    float pitch(float fMin_hz, float fMax_hz) {
+    float pitch(float fMin_hz, float fMax_hz, float *peakToMeanRatio = nullptr, float *peakToSecondRatio = nullptr) {
         int n = (int) m_hamming.size();
         int ns = (int) m_spectrogram.size();
         float maxSignal = 0.0f;
+        float secondSignal = 0.0f;
         float bestPitch = 0.0f;
         float df = float(m_sampleRate)/n;
+        float sumSignal = 0.0f;
+        int nBins = 0;
 
         for (int j = 0; j < n/2; ++j) {
             float f = j*df;
@@ -92,10 +95,24 @@ struct STFFT {
                 }
             }
 
+            sumSignal += curSignal;
+            nBins++;
+
             if (curSignal > maxSignal) {
+                secondSignal = maxSignal;
                 maxSignal = curSignal;
                 bestPitch = f;
+            } else if (curSignal > secondSignal) {
+                secondSignal = curSignal;
             }
+        }
+
+        float meanSignal = (nBins > 0) ? (sumSignal / nBins) : 0.0f;
+        if (peakToMeanRatio) {
+            *peakToMeanRatio = (meanSignal > 0.0f) ? (maxSignal / meanSignal) : 0.0f;
+        }
+        if (peakToSecondRatio) {
+            *peakToSecondRatio = (secondSignal > 0.0f) ? (maxSignal / secondSignal) : 0.0f;
         }
 
         return bestPitch;
